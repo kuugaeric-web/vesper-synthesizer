@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14110e">
+  <title>Vesper — Browser Synthesizer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110e'/%3E%3Cpath d='M4 16h4l3-8 4 16 4-16 3 8h6' fill='none' stroke='%23e0b56a' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+:root {
+  --ink: #14110e;
+  --panel: #2b251f;
+  --panel-2: #342c25;
+  --line: rgba(212, 168, 96, 0.38);
+  --brass: #e0b56a;
+  --brass-deep: #a6793c;
+  --paper: #f7f1e7;
+  --muted: #d4c4ae;
+  --text: #f6efe4;
+  --serif: "Noto Serif Display", "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  --sans: Inter, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--ink);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input { font: inherit; color: inherit; }
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.stage {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background:
+    radial-gradient(900px 420px at 50% -10%, rgba(196, 140, 74, 0.2), transparent 58%),
+    var(--ink);
+}
+
+.panel {
+  width: min(960px, 100%);
+  max-height: calc(100vh - 36px);
+  max-height: calc(100svh - 36px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 12px;
+  border: 1px solid #6a5a44;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 236, 210, 0.06), transparent 26%),
+    var(--panel);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(255, 236, 210, 0.18);
+  overflow: hidden;
+  user-select: none;
+}
+
+.panel-head {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.brand h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.status {
+  margin-left: auto;
+  text-align: right;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3a332c;
+  box-shadow: inset 0 0 0 1px #1a1612;
+}
+
+.led.is-on {
+  background: #f0b429;
+  box-shadow: 0 0 10px rgba(240, 180, 41, 0.85);
+}
+
+.last-note {
+  min-width: 2.6ch;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  color: transparent;
+  text-align: right;
+}
+
+.last-note.has-note { color: #f0d7b0; }
+
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 6px;
+}
+
+.help {
+  margin: 0 0 8px;
+  max-width: 68rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(140px, 0.8fr) minmax(0, 1fr);
+  gap: 16px 18px;
+  margin-top: 12px;
+}
+
+.control-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.control-label label { cursor: pointer; }
+
+.readout {
+  letter-spacing: 0.03em;
+  text-transform: none;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+
+.wave-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wave {
+  min-height: 58px;
+  border-radius: 9px;
+  border: 1px solid #6d5c48;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 2px;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.wave svg { width: 34px; height: 16px; display: block; }
+
+.wave span {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wave[aria-checked="true"] {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #2a2116;
+}
+
+.octave { text-align: center; }
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.step {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid #6d5c48;
+  background: rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.step-sign { font-size: 1.25rem; line-height: 1; }
+
+.step-key {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.step:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.octave-value {
+  min-width: 1.6ch;
+  font-family: var(--serif);
+  font-size: 1.9rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-label {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]:focus-visible { outline: none; }
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 99px;
+  background: #4c4136;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: #f4e7d4;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(224, 181, 106, 0.35);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border: none;
+  border-radius: 99px;
+  background: #4c4136;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: #f4e7d4;
+}
+
+.transport {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.transport-button {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #6d5c48;
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.transport-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.transport-button.is-recording {
+  background: #b5523a;
+  border-color: #e08a6a;
+  color: #fff6ee;
+}
+
+.transport-button.is-active {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #2a2116;
+}
+
+.record-time {
+  min-width: 3.4ch;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.keyboard-wrap {
+  flex: 0 0 auto;
+  margin-top: 12px;
+  padding: 10px 8px 8px;
+  border-radius: 12px;
+  background: #16130f;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.meter {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 5px;
+  height: 16px;
+  margin: 0 6px 8px;
+}
+
+.meter span {
+  flex: 0 0 16px;
+  width: 16px;
+  display: block;
+  height: 35%;
+  border-radius: 2px;
+  background: #4a4036;
+}
+
+.meter span:nth-child(3),
+.meter span:nth-child(4) { height: 55%; }
+.meter span:nth-child(5),
+.meter span:nth-child(6) { height: 75%; }
+.meter span:nth-child(7),
+.meter span:nth-child(8) { height: 100%; }
+
+.meter span.on {
+  background: linear-gradient(#f6d7a2, #e0973a);
+  box-shadow: 0 0 8px rgba(224, 161, 90, 0.55);
+}
+
+.keybed {
+  position: relative;
+  height: 11.25rem;
+  touch-action: none;
+}
+
+.whites {
+  display: flex;
+  height: 100%;
+}
+
+.white-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 1px;
+}
+
+.key.white {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 0 0 7px 7px;
+  border: 1px solid #d5cbbd;
+  background: linear-gradient(180deg, #fffaf3 0%, #f3ebdf 68%, #e6d9c6 100%);
+  box-shadow: inset 0 -7px 0 rgba(120, 90, 40, 0.06);
+  color: #6d6256;
+}
+
+.key.white.is-down {
+  background: linear-gradient(180deg, #ffe7bc 0%, #f0c27a 100%);
+  border-color: #e0b15a;
+  color: #6a4a16;
+}
+
+.key-note, .key-bind {
+  display: block;
+  pointer-events: none;
+  text-align: center;
+}
+
+.key.white .key-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  font-size: 0.62rem;
+  letter-spacing: 0.01em;
+}
+
+.key.white .key-bind {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.blacks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.key.black {
+  position: absolute;
+  top: 0;
+  height: 58%;
+  transform: translateX(-50%);
+  border-radius: 0 0 5px 5px;
+  border: 1px solid #000;
+  background: linear-gradient(180deg, #4a433c 0%, #1c1916 26%, #12100e 100%);
+  box-shadow: 0 7px 10px rgba(0, 0, 0, 0.38);
+  color: #e6d7c4;
+  pointer-events: auto;
+}
+
+.key.black.is-down {
+  background: linear-gradient(180deg, #d7a35a 0%, #7a4e16 100%);
+  border-color: #f0d7b0;
+  color: #2a2116;
+}
+
+.key.black .key-bind {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  font-size: 0.62rem;
+  font-weight: 650;
+}
+
+.key.black .key-note { display: none; }
+
+.noscript {
+  margin: 12px;
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .wave:hover,
+  .step:hover:not(:disabled),
+  .transport-button:hover:not(:disabled) {
+    border-color: var(--brass);
+  }
+}
+
+@media (max-width: 720px) {
+  .stage {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .panel {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100svh;
+    max-height: 100vh;
+    max-height: 100svh;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 12px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .brand h1 {
+    font-size: 1.6rem;
+    letter-spacing: 0.1em;
+  }
+
+  .eyebrow { font-size: 0.64rem; letter-spacing: 0.1em; }
+  .status-line { font-size: 0.8rem; gap: 6px; }
+  .last-note { font-size: 1rem; }
+
+  .help { margin-bottom: 6px; }
+  .controls { margin-top: 8px; gap: 10px 12px; }
+  .control-label { margin-bottom: 4px; }
+  .wave { min-height: 48px; }
+  .transport { gap: 6px; margin-top: 8px; }
+  .transport-button { padding: 0 10px; }
+  .keyboard-wrap { margin-top: 8px; padding-top: 8px; }
+
+  .controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 12px;
+  }
+
+  .waveform,
+  .filter { grid-column: 1 / -1; }
+
+  .keybed { height: 8.25rem; }
+
+  .key-note { display: none; }
+
+  .key.white .key-bind { font-size: 0.62rem; }
+}
+
+@media (max-width: 380px) {
+  .status-line { font-size: 0.82rem; }
+  .help { font-size: 0.9rem; }
+}
+
+</style>
+</head>
+<body>
+  <main class="stage">
+    <section class="panel" aria-label="Vesper synthesizer">
+      <header class="panel-head">
+        <div class="brand">
+          <p class="eyebrow">Browser synthesizer</p>
+          <h1>VESPER</h1>
+        </div>
+        <div class="status">
+          <p class="status-line">
+            <span class="led" id="led" aria-hidden="true"></span>
+            <span id="status-text">Tap to play</span>
+            <span class="last-note" id="last-note" aria-hidden="true"></span>
+          </p>
+        </div>
+      </header>
+
+      <div class="scroll">
+        <p class="help">Tap the keys, or play the letters printed on them. Z and X change octave. Keys with no letter are on screen only.</p>
+        <p class="help">Reset restores the original settings. Record and Stop capture what you play. Play listens back, and Download WAV saves the file.</p>
+
+        <div class="controls">
+          <div class="control waveform">
+            <div class="control-label"><span>Waveform</span></div>
+            <div class="wave-grid" id="wave-group" role="radiogroup" aria-label="Waveform">
+              <button type="button" class="wave" role="radio" data-wave="sine" aria-checked="false" tabindex="-1">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M1 8c2.2-6 4.2-6 6.4 0s4.2 6 6.4 0 4.2-6 6.4 0 4.2 6 6.4 0 4.2-6 6.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                <span>Sine</span>
+              </button>
+              <button type="button" class="wave" role="radio" data-wave="triangle" aria-checked="false" tabindex="-1">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M2 12 L8 4 L16 12 L24 4 L32 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <span>Triangle</span>
+              </button>
+              <button type="button" class="wave" role="radio" data-wave="sawtooth" aria-checked="true" tabindex="0">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M2 13 L10 3 V13 L18 3 V13 L26 3 V13 L32 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <span>Saw</span>
+              </button>
+              <button type="button" class="wave" role="radio" data-wave="square" aria-checked="false" tabindex="-1">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M2 12 V4 H10 V12 H18 V4 H26 V12 H32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <span>Square</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="control octave">
+            <div class="control-label"><span>Octave</span></div>
+            <div class="stepper">
+              <button type="button" class="step" id="octave-down" aria-label="Lower octave" aria-keyshortcuts="Z">
+                <span class="step-sign" aria-hidden="true">−</span>
+                <span class="step-key" aria-hidden="true">Z</span>
+              </button>
+              <span class="octave-value" id="octave-value">4</span>
+              <button type="button" class="step" id="octave-up" aria-label="Raise octave" aria-keyshortcuts="X">
+                <span class="step-sign" aria-hidden="true">+</span>
+                <span class="step-key" aria-hidden="true">X</span>
+              </button>
+            </div>
+            <p class="range-label" id="range-label" aria-live="polite">C4 – C6</p>
+          </div>
+
+          <div class="control volume">
+            <div class="control-label">
+              <label id="volume-label" for="volume">Volume</label>
+              <span class="readout" id="volume-readout">75%</span>
+            </div>
+            <input id="volume" type="range" min="0" max="100" step="1" value="75" aria-labelledby="volume-label">
+          </div>
+
+          <div class="control filter">
+            <div class="control-label">
+              <label id="cutoff-label" for="cutoff">Low-pass cutoff</label>
+              <span class="readout" id="cutoff-readout">1.6 kHz</span>
+            </div>
+            <input id="cutoff" type="range" min="0" max="1000" step="1" value="651" aria-labelledby="cutoff-label">
+          </div>
+
+          <div class="control attack">
+            <div class="control-label">
+              <label id="attack-label" for="attack">Attack</label>
+              <span class="readout" id="attack-readout">15 ms</span>
+            </div>
+            <input id="attack" type="range" min="5" max="800" step="1" value="15" aria-labelledby="attack-label">
+          </div>
+
+          <div class="control release">
+            <div class="control-label">
+              <label id="release-label" for="release">Release</label>
+              <span class="readout" id="release-readout">300 ms</span>
+            </div>
+            <input id="release" type="range" min="40" max="2000" step="1" value="300" aria-labelledby="release-label">
+          </div>
+        </div>
+      </div>
+
+      <div class="transport" aria-label="Recording">
+        <button type="button" class="transport-button" id="reset">Reset</button>
+        <button type="button" class="transport-button" id="record" aria-pressed="false">Record</button>
+        <button type="button" class="transport-button" id="stop-record" disabled>Stop</button>
+        <button type="button" class="transport-button" id="play-record" disabled>Play</button>
+        <span class="record-time" id="record-time">0:00</span>
+        <button type="button" class="transport-button" id="download-record" disabled>Download WAV</button>
+      </div>
+
+      <div class="keyboard-wrap">
+        <div class="meter" id="meter" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="keybed" id="keybed" role="group" aria-label="Keyboard">
+          <div class="whites" id="whites"></div>
+          <div class="blacks" id="blacks"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <noscript><p class="noscript">Vesper needs JavaScript to play sound.</p></noscript>
+  <script>
+function clampIndex(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function analyzeBuffer(samples, sampleRate, windows) {
+  const length = samples.length;
+  const earlyEnd = clampIndex(Math.floor(sampleRate * windows.earlyEnd), 1, length);
+  const lateStart = clampIndex(Math.floor(sampleRate * windows.lateStart), 0, length);
+  const lateEnd = clampIndex(Math.floor(sampleRate * windows.lateEnd), 0, length);
+  const tailStart = clampIndex(Math.floor(sampleRate * (windows.tailStart ?? windows.lateEnd)), 0, length);
+  const tailEnd = clampIndex(Math.floor(sampleRate * (windows.tailEnd ?? windows.lateEnd)), 0, length);
+
+  let peak = 0;
+  let sum = 0;
+  let early = 0;
+  let late = 0;
+  let lateCount = 0;
+  let tail = 0;
+  let tailCount = 0;
+  let diff = 0;
+
+  for (let i = 0; i < length; i += 1) {
+    const sample = samples[i];
+    const magnitude = sample < 0 ? -sample : sample;
+    if (magnitude > peak) peak = magnitude;
+    sum += sample * sample;
+    if (i < earlyEnd) early += sample * sample;
+    if (i >= lateStart && i < lateEnd) {
+      late += sample * sample;
+      lateCount += 1;
+    }
+    if (i >= tailStart && i < tailEnd) {
+      tail += sample * sample;
+      tailCount += 1;
+    }
+    if (i > 0) {
+      const delta = sample - samples[i - 1];
+      diff += delta * delta;
+    }
+  }
+
+  const rms = Math.sqrt(sum / Math.max(length, 1));
+  return {
+    peak,
+    rms,
+    earlyRms: Math.sqrt(early / earlyEnd),
+    lateRms: Math.sqrt(late / Math.max(lateCount, 1)),
+    tailRms: Math.sqrt(tail / Math.max(tailCount, 1)),
+    diffEnergy: Math.sqrt(diff / Math.max(length, 1)),
+    brightness: Math.sqrt(diff / Math.max(length, 1)) / Math.max(rms, 1e-9),
+  };
+}
+
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+/** Two octaves from C through the C two octaves up. */
+const KEY_COUNT = 25;
+
+const DEFAULT_OCTAVE = 4;
+const MIN_OCTAVE = 2;
+const MAX_OCTAVE = 6;
+
+const MIN_CUTOFF = 80;
+const MAX_CUTOFF = 8000;
+const CUTOFF_SLIDER_MAX = 1000;
+
+/**
+ * Computer keys for the lower part of the on-screen keyboard.
+ * Null entries are played on screen only.
+ * White keys: a s d f g h j k l ; '
+ * Black keys: w e t y u o p
+ */
+const COMPUTER_KEYS = [
+  "a", "w", "s", "e", "d", "f", "t", "g", "y", "h", "u", "j", "k", "o", "l", "p", ";", "'",
+  null, null, null, null, null, null, null,
+];
+
+const INDEX_BY_COMPUTER_KEY = new Map();
+for (let index = 0; index < COMPUTER_KEYS.length; index += 1) {
+  const key = COMPUTER_KEYS[index];
+  if (key) INDEX_BY_COMPUTER_KEY.set(key, index);
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function isBlackIndex(index) {
+  const pitchClass = ((index % 12) + 12) % 12;
+  return pitchClass === 1 || pitchClass === 3 || pitchClass === 6 || pitchClass === 8 || pitchClass === 10;
+}
+
+function midiFor(lowestOctave, semitoneIndex) {
+  return (lowestOctave + 1) * 12 + semitoneIndex;
+}
+
+function noteName(midi) {
+  const pitchClass = ((midi % 12) + 12) % 12;
+  const octave = Math.floor(midi / 12) - 1;
+  return NOTE_NAMES[pitchClass] + octave;
+}
+
+function frequencyForMidi(midi) {
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+function indexForComputerKey(key) {
+  if (!key) return undefined;
+  return INDEX_BY_COMPUTER_KEY.get(String(key).toLowerCase());
+}
+
+function keyLabel(key) {
+  if (!key) return "";
+  return key.length === 1 && key >= "a" && key <= "z" ? key.toUpperCase() : key;
+}
+
+function pianoKeys() {
+  const whites = [];
+  const blacks = [];
+  let whiteOrdinal = -1;
+  for (let index = 0; index < KEY_COUNT; index += 1) {
+    const key = { index, computerKey: COMPUTER_KEYS[index] };
+    if (isBlackIndex(index)) {
+      blacks.push({ ...key, afterWhite: whiteOrdinal });
+    } else {
+      whiteOrdinal += 1;
+      whites.push({ ...key, whiteOrdinal });
+    }
+  }
+  return { whites, blacks };
+}
+
+function formatHz(hz) {
+  if (hz >= 1000) {
+    const text = (hz / 1000).toFixed(2).replace(/\.?0+$/, "");
+    return `${text} kHz`;
+  }
+  return `${Math.round(hz)} Hz`;
+}
+
+function formatMs(ms) {
+  const rounded = Math.round(ms);
+  if (rounded >= 1000) {
+    const text = (rounded / 1000).toFixed(2).replace(/\.?0+$/, "");
+    return `${text} s`;
+  }
+  return `${rounded} ms`;
+}
+
+function cutoffFromSlider(position) {
+  const t = clamp(position, 0, CUTOFF_SLIDER_MAX) / CUTOFF_SLIDER_MAX;
+  return Math.exp(Math.log(MIN_CUTOFF) + t * (Math.log(MAX_CUTOFF) - Math.log(MIN_CUTOFF)));
+}
+
+function sliderFromCutoff(hz) {
+  const clamped = clamp(hz, MIN_CUTOFF, MAX_CUTOFF);
+  const t = (Math.log(clamped) - Math.log(MIN_CUTOFF)) / (Math.log(MAX_CUTOFF) - Math.log(MIN_CUTOFF));
+  return Math.round(t * CUTOFF_SLIDER_MAX);
+}
+
+function writeString(view, offset, text) {
+  for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+}
+
+function encodeWav(samples, sampleRate) {
+  const rate = Math.max(1, Math.round(sampleRate));
+  const dataSize = samples.length * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  writeString(view, 0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeString(view, 8, "WAVE");
+  writeString(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(view, 36, "data");
+  view.setUint32(40, dataSize, true);
+
+  let offset = 44;
+  for (let i = 0; i < samples.length; i += 1) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, Math.round(sample * 32767), true);
+    offset += 2;
+  }
+  return buffer;
+}
+
+function readWavInfo(buffer) {
+  const view = new DataView(buffer);
+  const tag = (offset, length) => {
+    let text = "";
+    for (let i = 0; i < length; i += 1) text += String.fromCharCode(view.getUint8(offset + i));
+    return text;
+  };
+  return {
+    riff: tag(0, 4),
+    wave: tag(8, 4),
+    format: view.getUint16(20, true),
+    channels: view.getUint16(22, true),
+    sampleRate: view.getUint32(24, true),
+    bitsPerSample: view.getUint16(34, true),
+    dataSize: view.getUint32(40, true),
+  };
+}
+
+function wavPeak(buffer) {
+  const view = new DataView(buffer);
+  const dataSize = view.getUint32(40, true);
+  let peak = 0;
+  const end = Math.min(buffer.byteLength, 44 + dataSize);
+  for (let offset = 44; offset + 1 < end; offset += 2) {
+    const value = Math.abs(view.getInt16(offset, true));
+    if (value > peak) peak = value;
+  }
+  return peak / 32767;
+}
+
+
+const DEFAULTS = {
+  waveform: "sawtooth",
+  cutoff: 1600,
+  attack: 0.015,
+  release: 0.3,
+  master: 0.75,
+};
+
+const WAVE_GAIN = {
+  sine: 0.3,
+  triangle: 0.24,
+  sawtooth: 0.16,
+  square: 0.13,
+};
+
+const SUSTAIN = 0.72;
+const DECAY = 0.08;
+
+function audioContextClass() {
+  const root = globalThis;
+  return root.AudioContext || root.webkitAudioContext || null;
+}
+
+function createVoiceGraph(ctx, destination, midi, settings, when) {
+  const waveform = WAVE_GAIN[settings.waveform] ? settings.waveform : "sawtooth";
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+  const level = ctx.createGain();
+
+  osc.type = waveform;
+  osc.frequency.setValueAtTime(frequencyForMidi(midi), when);
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(clamp(settings.cutoff ?? 1600, MIN_CUTOFF, MAX_CUTOFF), when);
+  filter.Q.setValueAtTime(0.707, when);
+  env.gain.setValueAtTime(0.0001, when);
+  level.gain.setValueAtTime(WAVE_GAIN[waveform], when);
+
+  osc.connect(filter);
+  filter.connect(env);
+  env.connect(level);
+  level.connect(destination);
+
+  return { osc, filter, env, level, stopping: false };
+}
+
+function attackVoice(param, when, attack, options = {}) {
+  const duration = Math.max(attack, 0.005);
+  const start = options.from == null ? Math.max(param.value, 0.0001) : Math.max(options.from, 0.0001);
+  param.cancelScheduledValues(when);
+  param.setValueAtTime(start, when);
+  param.exponentialRampToValueAtTime(1, when + duration);
+  param.exponentialRampToValueAtTime(SUSTAIN, when + duration + DECAY);
+}
+
+function releaseVoice(param, when, release) {
+  const duration = Math.max(release, 0.02);
+  const current = Math.max(param.value, 0.0001);
+  param.cancelScheduledValues(when);
+  param.setValueAtTime(current, when);
+  try {
+    param.exponentialRampToValueAtTime(0.0001, when + duration);
+  } catch {
+    param.linearRampToValueAtTime(0.0001, when + duration);
+  }
+  return duration;
+}
+
+/** Full attack-sustain-release curve for an offline render, where release time is known up front. */
+function scheduleHeldEnvelope(param, attack, hold, release) {
+  const attackDur = Math.max(attack, 0.005);
+  const releaseDur = Math.max(release, 0.02);
+  const decayEnd = attackDur + DECAY;
+  param.cancelScheduledValues(0);
+  param.setValueAtTime(0.0001, 0);
+  param.exponentialRampToValueAtTime(1, attackDur);
+
+  let releaseAt = attackDur + 0.001;
+  if (hold > decayEnd + 0.004) {
+    param.exponentialRampToValueAtTime(SUSTAIN, decayEnd);
+    param.setValueAtTime(SUSTAIN, hold);
+    releaseAt = hold;
+  } else if (hold > attackDur + 0.004) {
+    param.setValueAtTime(1, hold);
+    releaseAt = hold;
+  }
+
+  param.exponentialRampToValueAtTime(0.0001, releaseAt + releaseDur);
+  return releaseAt + releaseDur;
+}
+
+function disconnectVoice(voice) {
+  for (const node of [voice.osc, voice.filter, voice.env, voice.level]) {
+    try {
+      node.disconnect();
+    } catch {
+      /* already disconnected */
+    }
+  }
+}
+
+async function renderNote(settings) {
+  const Offline = globalThis.OfflineAudioContext;
+  if (!Offline) throw new Error("OfflineAudioContext is unavailable");
+
+  const sampleRate = 44100;
+  const duration = settings.duration ?? 0.5;
+  const hold = settings.hold ?? Math.min(0.3, duration * 0.6);
+  const release = settings.release ?? 0.2;
+  const attack = settings.attack ?? 0.02;
+  const masterLevel = settings.master ?? 0.7;
+  const length = Math.max(1, Math.ceil(sampleRate * duration));
+  const ctx = new Offline(1, length, sampleRate);
+
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(masterLevel, 0);
+  const highpass = ctx.createBiquadFilter();
+  highpass.type = "highpass";
+  highpass.frequency.value = 30;
+  master.connect(highpass);
+  highpass.connect(ctx.destination);
+
+  const voice = createVoiceGraph(ctx, master, settings.midi ?? 60, settings, 0);
+  const releaseEnd = scheduleHeldEnvelope(voice.env.gain, attack, hold, release);
+  voice.osc.start(0);
+  voice.osc.stop(Math.max(0.001, Math.min(duration - 0.001, releaseEnd + 0.02)));
+
+  const rendered = await ctx.startRendering();
+  const stats = analyzeBuffer(rendered.getChannelData(0), sampleRate, {
+    earlyEnd: settings.earlyEnd ?? 0.015,
+    lateStart: Math.max(0, hold - 0.08),
+    lateEnd: Math.max(0.02, hold - 0.005),
+    tailStart: Math.min(duration - 0.02, releaseEnd + 0.03),
+    tailEnd: duration - 0.004,
+  });
+
+  return {
+    ...stats,
+    waveform: WAVE_GAIN[settings.waveform] ? settings.waveform : "sawtooth",
+    cutoff: clamp(settings.cutoff ?? 1600, MIN_CUTOFF, MAX_CUTOFF),
+    master: masterLevel,
+    midi: settings.midi ?? 60,
+  };
+}
+
+class SynthEngine {
+  constructor() {
+    this.waveform = DEFAULTS.waveform;
+    this.cutoff = DEFAULTS.cutoff;
+    this.attack = DEFAULTS.attack;
+    this.release = DEFAULTS.release;
+    this.masterLevel = DEFAULTS.master;
+    this.ctx = null;
+    this.voices = new Map();
+    this._master = null;
+    this._compressor = null;
+    this._analyser = null;
+    this._time = null;
+    this._recorder = null;
+    this._recorderMute = null;
+    this._recording = false;
+    this._acceptChunks = false;
+    this._chunks = [];
+    this._take = null;
+    this._takeRate = 44100;
+    this._playback = null;
+    this._playbackGain = null;
+    this.onState = null;
+    this.onError = null;
+    this.onPlayback = null;
+  }
+
+  get recording() {
+    return this._recording;
+  }
+
+  get playing() {
+    return Boolean(this._playback);
+  }
+
+  get hasTake() {
+    return Boolean(this._take && this._take.length);
+  }
+
+  get takeDuration() {
+    if (!this.hasTake) return 0;
+    return this._take.length / this._takeRate;
+  }
+
+  get state() {
+    return this.ctx ? this.ctx.state : "closed";
+  }
+
+  get activeVoiceCount() {
+    return this.voices.size;
+  }
+
+  settings() {
+    return {
+      waveform: this.waveform,
+      cutoff: this.cutoff,
+      attack: this.attack,
+      release: this.release,
+      master: this.masterLevel,
+    };
+  }
+
+  ensure() {
+    if (!this.ctx) this._createContext();
+    if (this.ctx.state !== "running") {
+      this.ctx.resume().then(() => this.onState?.(), () => {});
+    }
+    return this.ctx;
+  }
+
+  _createContext() {
+    const Ctx = audioContextClass();
+    if (!Ctx) {
+      const error = new Error("Web Audio is unavailable");
+      this.onError?.(error);
+      throw error;
+    }
+    const ctx = new Ctx();
+    const master = ctx.createGain();
+    master.gain.value = this.masterLevel;
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = "highpass";
+    highpass.frequency.value = 30;
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -12;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 3;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.18;
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.5;
+
+    master.connect(highpass);
+    highpass.connect(compressor);
+    compressor.connect(analyser);
+    analyser.connect(ctx.destination);
+
+    ctx.onstatechange = () => this.onState?.();
+    this.ctx = ctx;
+    this._master = master;
+    this._compressor = compressor;
+    this._analyser = analyser;
+    this._time = new Uint8Array(analyser.fftSize);
+    this.onState?.();
+  }
+
+  _ensureRecorder() {
+    if (this._recorder || !this.ctx) return;
+    if (typeof this.ctx.createScriptProcessor !== "function") {
+      throw new Error("This browser cannot record audio");
+    }
+    const recorder = this.ctx.createScriptProcessor(4096, 1, 1);
+    const mute = this.ctx.createGain();
+    mute.gain.value = 0;
+    recorder.onaudioprocess = (event) => {
+      if (!this._acceptChunks) return;
+      const input = event.inputBuffer.getChannelData(0);
+      this._chunks.push(new Float32Array(input));
+    };
+    recorder.connect(mute);
+    mute.connect(this.ctx.destination);
+    this._recorder = recorder;
+    this._recorderMute = mute;
+  }
+
+  async startRecording() {
+    if (this._recording) return;
+    this.stopPlayback();
+    this.ensure();
+    this._ensureRecorder();
+    this._chunks = [];
+    this._acceptChunks = true;
+    this._recording = true;
+    this._compressor.connect(this._recorder);
+  }
+
+  async stopRecording() {
+    if (!this._recording) return null;
+    this._recording = false;
+    try {
+      this._compressor.disconnect(this._recorder);
+    } catch {
+      /* already disconnected */
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 70);
+    });
+    this._acceptChunks = false;
+    const length = this._chunks.reduce((total, chunk) => total + chunk.length, 0);
+    const take = new Float32Array(length);
+    let offset = 0;
+    for (const chunk of this._chunks) {
+      take.set(chunk, offset);
+      offset += chunk.length;
+    }
+    this._chunks = [];
+    this._take = take;
+    this._takeRate = this.ctx.sampleRate;
+    return {
+      duration: this.takeDuration,
+      sampleRate: this._takeRate,
+      samples: take.length,
+    };
+  }
+
+  takePeak() {
+    if (!this.hasTake) return 0;
+    let peak = 0;
+    for (let i = 0; i < this._take.length; i += 1) {
+      const value = Math.abs(this._take[i]);
+      if (value > peak) peak = value;
+    }
+    return peak;
+  }
+
+  wavTake() {
+    if (!this.hasTake) return null;
+    return encodeWav(this._take, this._takeRate);
+  }
+
+  playRecording() {
+    if (!this.hasTake || this._recording) return false;
+    this.stopPlayback();
+    const ctx = this.ensure();
+    if (!this._playbackGain) {
+      this._playbackGain = ctx.createGain();
+      this._playbackGain.connect(this._analyser);
+    }
+    const buffer = ctx.createBuffer(1, this._take.length, this._takeRate);
+    buffer.copyToChannel(this._take, 0);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this._playbackGain);
+    source.onended = () => {
+      if (this._playback !== source) return;
+      this._playback = null;
+      this.onPlayback?.("ended");
+    };
+    this._playback = source;
+    source.start();
+    this.onPlayback?.("started");
+    return true;
+  }
+
+  stopPlayback() {
+    const source = this._playback;
+    if (!source) return;
+    this._playback = null;
+    source.onended = null;
+    try {
+      source.stop();
+    } catch {
+      /* already stopped */
+    }
+    try {
+      source.disconnect();
+    } catch {
+      /* already disconnected */
+    }
+    this.onPlayback?.("ended");
+  }
+
+  setWaveform(waveform) {
+    if (!WAVE_GAIN[waveform]) return;
+    this.waveform = waveform;
+    if (!this.ctx) return;
+    const when = this.ctx.currentTime;
+    for (const voice of this.voices.values()) {
+      voice.osc.type = waveform;
+      voice.level.gain.setValueAtTime(WAVE_GAIN[waveform], when);
+    }
+  }
+
+  setCutoff(hz) {
+    this.cutoff = clamp(hz, MIN_CUTOFF, MAX_CUTOFF);
+    if (!this.ctx) return;
+    const when = this.ctx.currentTime;
+    for (const voice of this.voices.values()) {
+      voice.filter.frequency.setTargetAtTime(this.cutoff, when, 0.015);
+    }
+  }
+
+  setMaster(level) {
+    this.masterLevel = clamp(level, 0, 1);
+    if (!this._master || !this.ctx) return;
+    const gain = this._master.gain;
+    const when = this.ctx.currentTime;
+    gain.cancelScheduledValues(when);
+    gain.setValueAtTime(gain.value, when);
+    gain.linearRampToValueAtTime(this.masterLevel, when + 0.02);
+  }
+
+  setAttack(seconds) {
+    this.attack = clamp(seconds, 0.001, 2);
+  }
+
+  setRelease(seconds) {
+    this.release = clamp(seconds, 0.02, 4);
+  }
+
+  noteOn(midi) {
+    let ctx;
+    try {
+      ctx = this.ensure();
+    } catch {
+      return;
+    }
+    const now = ctx.currentTime;
+    const existing = this.voices.get(midi);
+    if (existing && !existing.stopping) {
+      attackVoice(existing.env.gain, now, this.attack);
+      return;
+    }
+
+    const voice = createVoiceGraph(ctx, this._master, midi, this.settings(), now);
+    this.voices.set(midi, voice);
+    attackVoice(voice.env.gain, now, this.attack, { from: 0.0001 });
+    voice.osc.start(now);
+    voice.osc.onended = () => {
+      if (this.voices.get(midi) === voice) this.voices.delete(midi);
+      disconnectVoice(voice);
+    };
+  }
+
+  noteOff(midi) {
+    const voice = this.voices.get(midi);
+    if (!voice || voice.stopping || !this.ctx) return;
+    voice.stopping = true;
+    const when = this.ctx.currentTime;
+    const duration = releaseVoice(voice.env.gain, when, this.release);
+    try {
+      voice.osc.stop(when + duration + 0.03);
+    } catch {
+      /* stop can throw if the oscillator already ended */
+    }
+  }
+
+  panic() {
+    for (const midi of [...this.voices.keys()]) this.noteOff(midi);
+  }
+
+  meterPeak() {
+    if (!this._analyser || !this._time) return 0;
+    this._analyser.getByteTimeDomainData(this._time);
+    let peak = 0;
+    for (let i = 0; i < this._time.length; i += 1) {
+      const value = Math.abs(this._time[i] - 128) / 128;
+      if (value > peak) peak = value;
+    }
+    return peak;
+  }
+
+  renderPreview(partial = {}) {
+    return renderNote({
+      ...this.settings(),
+      midi: 60,
+      duration: 0.5,
+      hold: 0.32,
+      ...partial,
+    });
+  }
+}
+
+
+const engine = new SynthEngine();
+const downByIndex = new Map();
+const pointerToIndex = new Map();
+const computerHeld = new Set();
+
+let lowestOctave = DEFAULT_OCTAVE;
+let lastIndex = null;
+let lastOctaveRepeat = 0;
+let meterFrame = 0;
+
+const waveButtons = [...document.querySelectorAll("[data-wave]")];
+const octaveDown = document.getElementById("octave-down");
+const octaveUp = document.getElementById("octave-up");
+const octaveValue = document.getElementById("octave-value");
+const rangeLabel = document.getElementById("range-label");
+const volume = document.getElementById("volume");
+const volumeReadout = document.getElementById("volume-readout");
+const cutoff = document.getElementById("cutoff");
+const cutoffReadout = document.getElementById("cutoff-readout");
+const attack = document.getElementById("attack");
+const attackReadout = document.getElementById("attack-readout");
+const release = document.getElementById("release");
+const releaseReadout = document.getElementById("release-readout");
+const keybed = document.getElementById("keybed");
+const whites = document.getElementById("whites");
+const blacks = document.getElementById("blacks");
+const meter = document.getElementById("meter");
+const led = document.getElementById("led");
+const statusText = document.getElementById("status-text");
+const lastNote = document.getElementById("last-note");
+const meterBars = [...meter.querySelectorAll("span")];
+const resetButton = document.getElementById("reset");
+const recordButton = document.getElementById("record");
+const stopRecordButton = document.getElementById("stop-record");
+const playRecordButton = document.getElementById("play-record");
+const downloadRecordButton = document.getElementById("download-record");
+const recordTime = document.getElementById("record-time");
+
+let recordTimer = 0;
+let recordStartedAt = 0;
+
+const whiteButtons = [];
+const blackButtons = [];
+
+function heldIndexes() {
+  const indexes = [];
+  for (const [index, sources] of downByIndex) {
+    if (sources.size > 0) indexes.push(index);
+  }
+  return indexes;
+}
+
+function sourcesFor(index) {
+  let sources = downByIndex.get(index);
+  if (!sources) {
+    sources = new Set();
+    downByIndex.set(index, sources);
+  }
+  return sources;
+}
+
+function syncKeys() {
+  const buttons = keybed.querySelectorAll("[data-index]");
+  for (const button of buttons) {
+    const index = Number(button.dataset.index);
+    const down = (downByIndex.get(index)?.size ?? 0) > 0;
+    button.classList.toggle("is-down", down);
+    button.setAttribute("aria-pressed", down ? "true" : "false");
+  }
+}
+
+function updateLabels() {
+  octaveValue.textContent = String(lowestOctave);
+  rangeLabel.textContent = `${noteName(midiFor(lowestOctave, 0))} – ${noteName(midiFor(lowestOctave, KEY_COUNT - 1))}`;
+  octaveDown.disabled = lowestOctave <= MIN_OCTAVE;
+  octaveUp.disabled = lowestOctave >= MAX_OCTAVE;
+
+  for (const button of keybed.querySelectorAll("[data-index]")) {
+    const index = Number(button.dataset.index);
+    const name = noteName(midiFor(lowestOctave, index));
+    const shortcut = button.dataset.computerKey;
+    button.setAttribute("aria-label", shortcut ? `${name}, computer key ${shortcut}` : name);
+    const note = button.querySelector(".key-note");
+    if (note) note.textContent = name;
+  }
+  refreshLastNote();
+}
+
+function refreshLastNote() {
+  if (lastIndex == null) return;
+  lastNote.textContent = noteName(midiFor(lowestOctave, lastIndex));
+  lastNote.classList.add("has-note");
+}
+
+function showNote(index) {
+  lastIndex = index;
+  refreshLastNote();
+}
+
+function updateStatus() {
+  const running = engine.state === "running";
+  led.classList.toggle("is-on", running);
+  statusText.textContent = running ? "Sound on" : "Tap to play";
+}
+
+function selectWave(waveform) {
+  engine.setWaveform(waveform);
+  for (const button of waveButtons) {
+    const selected = button.dataset.wave === waveform;
+    button.setAttribute("aria-checked", selected ? "true" : "false");
+    button.tabIndex = selected ? 0 : -1;
+  }
+}
+
+function bindSlider(input, readout, format, apply) {
+  const sync = () => {
+    const value = Number(input.value);
+    const text = format(value);
+    readout.textContent = text;
+    input.setAttribute("aria-valuetext", text);
+    apply(value);
+  };
+  input.addEventListener("input", sync);
+  sync();
+}
+
+function holdIndex(index, source) {
+  if (!Number.isInteger(index) || index < 0 || index >= KEY_COUNT) return;
+  const sources = sourcesFor(index);
+  if (sources.has(source)) return;
+  const wasUp = sources.size === 0;
+  sources.add(source);
+  if (wasUp) {
+    try {
+      engine.ensure();
+    } catch {
+      /* status is updated through onError */
+    }
+    engine.noteOn(midiFor(lowestOctave, index));
+    showNote(index);
+  }
+  syncKeys();
+}
+
+function unholdIndex(index, source) {
+  const sources = downByIndex.get(index);
+  if (!sources || !sources.has(source)) return;
+  sources.delete(source);
+  if (sources.size === 0) engine.noteOff(midiFor(lowestOctave, index));
+  syncKeys();
+}
+
+function setOctave(next) {
+  const clamped = clamp(next, MIN_OCTAVE, MAX_OCTAVE);
+  if (clamped === lowestOctave) return;
+  const held = heldIndexes();
+  for (const index of held) engine.noteOff(midiFor(lowestOctave, index));
+  lowestOctave = clamped;
+  for (const index of held) engine.noteOn(midiFor(lowestOctave, index));
+  updateLabels();
+  syncKeys();
+}
+
+function shiftOctave(delta, repeated) {
+  const now = performance.now();
+  if (repeated && now - lastOctaveRepeat < 140) return;
+  lastOctaveRepeat = now;
+  setOctave(lowestOctave + delta);
+}
+
+function releaseComputerKeys() {
+  for (const key of [...computerHeld]) {
+    computerHeld.delete(key);
+    const index = indexForComputerKey(key);
+    if (index != null) unholdIndex(index, `k:${key}`);
+  }
+}
+
+function releasePointers() {
+  for (const [pointerId, index] of [...pointerToIndex.entries()]) {
+    pointerToIndex.delete(pointerId);
+    if (index != null) unholdIndex(index, `p:${pointerId}`);
+  }
+}
+
+function indexAt(x, y) {
+  const element = document.elementFromPoint(x, y);
+  const key = element && element.closest("[data-index]");
+  if (!key || !keybed.contains(key)) return null;
+  return Number(key.dataset.index);
+}
+
+function movePointer(event) {
+  const index = indexAt(event.clientX, event.clientY);
+  const previous = pointerToIndex.get(event.pointerId);
+  if (previous === index) return;
+  if (previous != null) unholdIndex(previous, `p:${event.pointerId}`);
+  pointerToIndex.set(event.pointerId, index);
+  if (index != null) holdIndex(index, `p:${event.pointerId}`);
+}
+
+function buildKeyboard() {
+  const { whites: whiteKeys, blacks: blackKeys } = pianoKeys();
+
+  for (const key of whiteKeys) {
+    const slot = document.createElement("div");
+    slot.className = "white-slot";
+    const button = createKey(key, "white");
+    slot.append(button);
+    whites.append(slot);
+    whiteButtons[key.whiteOrdinal] = button;
+  }
+
+  for (const key of blackKeys) {
+    const button = createKey(key, "black");
+    button.dataset.afterWhite = String(key.afterWhite);
+    blacks.append(button);
+    blackButtons.push(button);
+  }
+}
+
+function createKey(key, color) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `key ${color}`;
+  button.dataset.index = String(key.index);
+  if (key.computerKey) button.dataset.computerKey = keyLabel(key.computerKey);
+  button.setAttribute("aria-pressed", "false");
+
+  const note = document.createElement("span");
+  note.className = "key-note";
+  note.setAttribute("aria-hidden", "true");
+  const binding = document.createElement("span");
+  binding.className = "key-bind";
+  binding.setAttribute("aria-hidden", "true");
+  binding.textContent = keyLabel(key.computerKey);
+  button.append(note, binding);
+  return button;
+}
+
+function layoutBlackKeys() {
+  const bed = blacks.getBoundingClientRect();
+  if (bed.width === 0) return;
+  for (const button of blackButtons) {
+    const after = Number(button.dataset.afterWhite);
+    const host = whiteButtons[after];
+    const next = whiteButtons[after + 1];
+    if (!host || !next) continue;
+    const hostRect = host.getBoundingClientRect();
+    const nextRect = next.getBoundingClientRect();
+    const center = (hostRect.right + nextRect.left) / 2 - bed.left;
+    button.style.left = `${center}px`;
+    button.style.width = `${Math.max(12, hostRect.width * 0.62)}px`;
+  }
+}
+
+function paintMeter(peak) {
+  const level = Math.min(1, peak * 5);
+  meterBars.forEach((bar, index) => {
+    bar.classList.toggle("on", level >= (index + 0.4) / meterBars.length);
+  });
+}
+
+function startMeter() {
+  if (meterFrame) return;
+  const tick = () => {
+    paintMeter(engine.meterPeak());
+    meterFrame = requestAnimationFrame(tick);
+  };
+  meterFrame = requestAnimationFrame(tick);
+}
+
+function stopMeter() {
+  if (!meterFrame) return;
+  cancelAnimationFrame(meterFrame);
+  meterFrame = 0;
+  paintMeter(0);
+}
+
+function onKeyDown(event) {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key === "z" || key === "x") {
+    event.preventDefault();
+    shiftOctave(key === "z" ? -1 : 1, event.repeat);
+    return;
+  }
+  if (event.repeat) return;
+  const index = indexForComputerKey(key);
+  if (index == null || index >= KEY_COUNT) return;
+  event.preventDefault();
+  if (computerHeld.has(key)) return;
+  computerHeld.add(key);
+  holdIndex(index, `k:${key}`);
+}
+
+function onKeyUp(event) {
+  const key = event.key.toLowerCase();
+  if (!computerHeld.has(key)) return;
+  computerHeld.delete(key);
+  const index = indexForComputerKey(key);
+  if (index != null) unholdIndex(index, `k:${key}`);
+}
+
+function formatClock(seconds) {
+  const whole = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(whole / 60);
+  const remain = whole % 60;
+  return `${minutes}:${String(remain).padStart(2, "0")}`;
+}
+
+function assignSlider(input, value) {
+  input.value = String(value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function resetSynth() {
+  selectWave(DEFAULTS.waveform);
+  setOctave(DEFAULT_OCTAVE);
+  assignSlider(volume, Math.round(DEFAULTS.master * 100));
+  assignSlider(cutoff, sliderFromCutoff(DEFAULTS.cutoff));
+  assignSlider(attack, Math.round(DEFAULTS.attack * 1000));
+  assignSlider(release, Math.round(DEFAULTS.release * 1000));
+}
+
+function updateTransport() {
+  const recording = engine.recording;
+  const playing = engine.playing;
+  const hasTake = engine.hasTake;
+  recordButton.disabled = recording;
+  recordButton.classList.toggle("is-recording", recording);
+  recordButton.setAttribute("aria-pressed", recording ? "true" : "false");
+  recordButton.textContent = recording ? "Recording" : "Record";
+  stopRecordButton.disabled = !recording && !playing;
+  playRecordButton.disabled = !hasTake || recording;
+  playRecordButton.classList.toggle("is-active", playing);
+  playRecordButton.textContent = playing ? "Playing" : "Play";
+  downloadRecordButton.disabled = !hasTake || recording;
+  recordTime.textContent = formatClock(recording ? (performance.now() - recordStartedAt) / 1000 : engine.takeDuration);
+}
+
+function stopRecordClock() {
+  if (!recordTimer) return;
+  window.clearInterval(recordTimer);
+  recordTimer = 0;
+}
+
+async function stopCapture() {
+  if (engine.recording) await engine.stopRecording();
+  engine.stopPlayback();
+  stopRecordClock();
+  updateTransport();
+}
+
+function downloadRecording() {
+  const wav = engine.wavTake();
+  if (!wav) return;
+  const blob = new Blob([wav], { type: "audio/wav" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "vesper-recording.wav";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function onWaveKeyDown(event) {
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+    return;
+  }
+  const current = waveButtons.indexOf(document.activeElement);
+  if (current < 0) return;
+  event.preventDefault();
+  const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
+  const next = waveButtons[(current + (forward ? 1 : waveButtons.length - 1)) % waveButtons.length];
+  next.focus();
+  selectWave(next.dataset.wave);
+}
+
+function init() {
+  buildKeyboard();
+  updateLabels();
+  selectWave(engine.waveform);
+
+  volume.value = String(Math.round(engine.masterLevel * 100));
+  cutoff.max = String(CUTOFF_SLIDER_MAX);
+  cutoff.value = String(sliderFromCutoff(engine.cutoff));
+  attack.value = String(Math.round(engine.attack * 1000));
+  release.value = String(Math.round(engine.release * 1000));
+
+  bindSlider(volume, volumeReadout, (value) => `${Math.round(value)}%`, (value) => engine.setMaster(value / 100));
+  bindSlider(cutoff, cutoffReadout, (value) => formatHz(cutoffFromSlider(value)), (value) => engine.setCutoff(cutoffFromSlider(value)));
+  bindSlider(attack, attackReadout, (value) => formatMs(value), (value) => engine.setAttack(value / 1000));
+  bindSlider(release, releaseReadout, (value) => formatMs(value), (value) => engine.setRelease(value / 1000));
+
+  for (const button of waveButtons) {
+    button.addEventListener("click", () => selectWave(button.dataset.wave));
+  }
+  document.getElementById("wave-group").addEventListener("keydown", onWaveKeyDown);
+  octaveDown.addEventListener("click", () => setOctave(lowestOctave - 1));
+  octaveUp.addEventListener("click", () => setOctave(lowestOctave + 1));
+  resetButton.addEventListener("click", resetSynth);
+  recordButton.addEventListener("click", async () => {
+    recordButton.disabled = true;
+    try {
+      await engine.startRecording();
+    } catch {
+      statusText.textContent = "This browser cannot record audio.";
+      updateTransport();
+      return;
+    }
+    recordStartedAt = performance.now();
+    stopRecordClock();
+    recordTimer = window.setInterval(updateTransport, 200);
+    updateTransport();
+  });
+  stopRecordButton.addEventListener("click", () => {
+    stopCapture();
+  });
+  playRecordButton.addEventListener("click", () => {
+    if (engine.playing) engine.stopPlayback();
+    else engine.playRecording();
+    updateTransport();
+  });
+  downloadRecordButton.addEventListener("click", downloadRecording);
+  engine.onPlayback = () => updateTransport();
+  updateTransport();
+
+  keybed.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    keybed.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    movePointer(event);
+  });
+  keybed.addEventListener("pointermove", (event) => {
+    if (!pointerToIndex.has(event.pointerId)) return;
+    movePointer(event);
+  });
+  const endPointer = (event) => {
+    if (!pointerToIndex.has(event.pointerId)) return;
+    const index = pointerToIndex.get(event.pointerId);
+    pointerToIndex.delete(event.pointerId);
+    if (index != null) unholdIndex(index, `p:${event.pointerId}`);
+  };
+  keybed.addEventListener("pointerup", endPointer);
+  keybed.addEventListener("pointercancel", endPointer);
+  keybed.addEventListener("contextmenu", (event) => event.preventDefault());
+
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", () => {
+    releaseComputerKeys();
+    releasePointers();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      releaseComputerKeys();
+      releasePointers();
+      engine.panic();
+      stopCapture();
+      stopMeter();
+    } else {
+      startMeter();
+    }
+  });
+
+  engine.onState = updateStatus;
+  engine.onError = () => {
+    statusText.textContent = "This browser cannot start audio.";
+  };
+  updateStatus();
+
+  const observer = new ResizeObserver(() => layoutBlackKeys());
+  observer.observe(keybed);
+  layoutBlackKeys();
+  startMeter();
+
+  window.vesper = {
+    engine,
+    holdIndex,
+    releaseIndex(index) {
+      unholdIndex(index, "api");
+    },
+    setOctave,
+    snapshot() {
+      return {
+        waveform: engine.waveform,
+        octave: lowestOctave,
+        range: rangeLabel.textContent,
+        volume: engine.masterLevel,
+        cutoff: engine.cutoff,
+        attack: engine.attack,
+        release: engine.release,
+        held: heldIndexes(),
+        voices: engine.activeVoiceCount,
+        audio: engine.state,
+        status: statusText.textContent,
+        recording: engine.recording,
+        playing: engine.playing,
+        takeDuration: engine.takeDuration,
+        takePeak: engine.takePeak(),
+      };
+    },
+    wavTake() {
+      return engine.wavTake();
+    },
+    meterPeak() {
+      return engine.meterPeak();
+    },
+    renderPreview(partial) {
+      return engine.renderPreview(partial);
+    },
+  };
+}
+
+try {
+  init();
+} catch (error) {
+  if (statusText) statusText.textContent = "The synthesizer failed to start.";
+  console.error(error);
+}
+
+</script>
+</body>
+</html>

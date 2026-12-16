@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14110e">
+  <title>Vesper — Browser Synthesizer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314110e'/%3E%3Cpath d='M4 16h4l3-8 4 16 4-16 3 8h6' fill='none' stroke='%23e0b56a' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="stage">
+    <section class="panel" aria-label="Vesper synthesizer">
+      <header class="panel-head">
+        <div class="brand">
+          <p class="eyebrow">Browser synthesizer</p>
+          <h1>VESPER</h1>
+        </div>
+        <div class="status">
+          <p class="status-line">
+            <span class="led" id="led" aria-hidden="true"></span>
+            <span id="status-text">Tap to play</span>
+            <span class="last-note" id="last-note" aria-hidden="true"></span>
+          </p>
+        </div>
+      </header>
+
+      <div class="scroll">
+        <p class="help">Tap the keys, or play the letters printed on them. Z and X change octave. Keys with no letter are on screen only.</p>
+        <p class="help">Reset restores the original settings. Record and Stop capture what you play. Play listens back, and Download WAV saves the file.</p>
+
+        <div class="controls">
+          <div class="control waveform">
+            <div class="control-label"><span>Waveform</span></div>
+            <div class="wave-grid" id="wave-group" role="radiogroup" aria-label="Waveform">
+              <button type="button" class="wave" role="radio" data-wave="sine" aria-checked="false" tabindex="-1">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M1 8c2.2-6 4.2-6 6.4 0s4.2 6 6.4 0 4.2-6 6.4 0 4.2 6 6.4 0 4.2-6 6.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                <span>Sine</span>
+              </button>
+              <button type="button" class="wave" role="radio" data-wave="triangle" aria-checked="false" tabindex="-1">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M2 12 L8 4 L16 12 L24 4 L32 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <span>Triangle</span>
+              </button>
+              <button type="button" class="wave" role="radio" data-wave="sawtooth" aria-checked="true" tabindex="0">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M2 13 L10 3 V13 L18 3 V13 L26 3 V13 L32 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <span>Saw</span>
+              </button>
+              <button type="button" class="wave" role="radio" data-wave="square" aria-checked="false" tabindex="-1">
+                <svg viewBox="0 0 34 16" aria-hidden="true"><path d="M2 12 V4 H10 V12 H18 V4 H26 V12 H32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <span>Square</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="control octave">
+            <div class="control-label"><span>Octave</span></div>
+            <div class="stepper">
+              <button type="button" class="step" id="octave-down" aria-label="Lower octave" aria-keyshortcuts="Z">
+                <span class="step-sign" aria-hidden="true">−</span>
+                <span class="step-key" aria-hidden="true">Z</span>
+              </button>
+              <span class="octave-value" id="octave-value">4</span>
+              <button type="button" class="step" id="octave-up" aria-label="Raise octave" aria-keyshortcuts="X">
+                <span class="step-sign" aria-hidden="true">+</span>
+                <span class="step-key" aria-hidden="true">X</span>
+              </button>
+            </div>
+            <p class="range-label" id="range-label" aria-live="polite">C4 – C6</p>
+          </div>
+
+          <div class="control volume">
+            <div class="control-label">
+              <label id="volume-label" for="volume">Volume</label>
+              <span class="readout" id="volume-readout">75%</span>
+            </div>
+            <input id="volume" type="range" min="0" max="100" step="1" value="75" aria-labelledby="volume-label">
+          </div>
+
+          <div class="control filter">
+            <div class="control-label">
+              <label id="cutoff-label" for="cutoff">Low-pass cutoff</label>
+              <span class="readout" id="cutoff-readout">1.6 kHz</span>
+            </div>
+            <input id="cutoff" type="range" min="0" max="1000" step="1" value="651" aria-labelledby="cutoff-label">
+          </div>
+
+          <div class="control attack">
+            <div class="control-label">
+              <label id="attack-label" for="attack">Attack</label>
+              <span class="readout" id="attack-readout">15 ms</span>
+            </div>
+            <input id="attack" type="range" min="5" max="800" step="1" value="15" aria-labelledby="attack-label">
+          </div>
+
+          <div class="control release">
+            <div class="control-label">
+              <label id="release-label" for="release">Release</label>
+              <span class="readout" id="release-readout">300 ms</span>
+            </div>
+            <input id="release" type="range" min="40" max="2000" step="1" value="300" aria-labelledby="release-label">
+          </div>
+        </div>
+      </div>
+
+      <div class="transport" aria-label="Recording">
+        <button type="button" class="transport-button" id="reset">Reset</button>
+        <button type="button" class="transport-button" id="record" aria-pressed="false">Record</button>
+        <button type="button" class="transport-button" id="stop-record" disabled>Stop</button>
+        <button type="button" class="transport-button" id="play-record" disabled>Play</button>
+        <span class="record-time" id="record-time">0:00</span>
+        <button type="button" class="transport-button" id="download-record" disabled>Download WAV</button>
+      </div>
+
+      <div class="keyboard-wrap">
+        <div class="meter" id="meter" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="keybed" id="keybed" role="group" aria-label="Keyboard">
+          <div class="whites" id="whites"></div>
+          <div class="blacks" id="blacks"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <noscript><p class="noscript">Vesper needs JavaScript to play sound.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
