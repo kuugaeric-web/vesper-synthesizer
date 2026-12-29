@@ -693,6 +693,44 @@ input[type="range"]::-moz-range-thumb {
   .keybed { height: 6.4rem; }
 }
 
+
+/* Follow the available size: compact only when the controls are squeezed, and scroll if still needed. */
+.stage.fit-tight {
+  padding: 6px;
+  align-items: stretch;
+}
+.panel.fit-tight {
+  width: 100%;
+  max-height: calc(100vh - 12px);
+  max-height: calc(100svh - 12px);
+  padding: 8px 10px 6px;
+}
+.panel.fit-tight .help { display: none; }
+.panel.fit-tight .panel-head {
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+.panel.fit-tight .eyebrow { display: none; }
+.panel.fit-tight .brand h1 { font-size: 1.35rem; letter-spacing: 0.1em; }
+.panel.fit-tight .controls { margin-top: 4px; gap: 6px 12px; }
+.panel.fit-tight .control-label { margin-bottom: 2px; }
+.panel.fit-tight .wave { min-height: 36px; }
+.panel.fit-tight .transport { margin-top: 4px; gap: 5px; }
+.panel.fit-tight .transport-button { min-height: 32px; }
+.panel.fit-tight .export-format { min-height: 32px; }
+.panel.fit-tight .tune-bar { margin-top: 4px; }
+.panel.fit-tight .keyboard-wrap { margin-top: 4px; padding: 4px 6px 4px; }
+.panel.fit-tight .meter { display: none; }
+.panel.fit-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.panel.fit-scroll .scroll {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
 </style>
 </head>
 <body>
@@ -15055,5 +15093,116 @@ try {
 }
 
 </script>
+
+<script>
+(function () {
+  const stage = document.querySelector(".stage");
+  const panel = document.querySelector(".panel");
+  const scroll = document.querySelector(".scroll");
+  const keybed = document.querySelector(".keybed");
+  if (!stage || !panel || !scroll || !keybed) return;
+
+  const MIN_KEY = 58;
+  const USABLE = 112;
+
+  function clearFit() {
+    stage.classList.remove("fit-tight");
+    panel.classList.remove("fit-tight", "fit-scroll");
+    keybed.style.height = "";
+    panel.scrollTop = 0;
+  }
+
+  function shownRatio(sel) {
+    const el = document.querySelector(sel);
+    if (!el) return 1;
+    const b = el.getBoundingClientRect();
+    const sr = scroll.getBoundingClientRect();
+    const pb = panel.getBoundingClientRect();
+    const top = Math.max(b.top, sr.top, pb.top, 0);
+    const bottom = Math.min(b.bottom, sr.bottom, pb.bottom, innerHeight);
+    if (b.height <= 0) return 1;
+    return Math.max(0, bottom - top) / b.height;
+  }
+
+  function middleUsable() {
+    if (scroll.clientHeight < 48) return false;
+    // Fit when the waveform or the octave buttons themselves are cut off.
+    // A partly visible octave label is fine if the buttons can still be used and scrolled.
+    if (shownRatio(".waveform") < 0.9) return false;
+    const stepper = document.querySelector(".stepper");
+    if (stepper && shownRatio(".stepper") < 0.62) return false;
+    if (scroll.scrollHeight <= scroll.clientHeight + 2) return true;
+    return scroll.clientHeight >= USABLE;
+  }
+
+  function boxVisible(el) {
+    const b = el.getBoundingClientRect();
+    const pb = panel.getBoundingClientRect();
+    const top = Math.max(b.top, pb.top, 0);
+    const bottom = Math.min(b.bottom, pb.bottom, innerHeight);
+    return bottom - top >= b.height - 3;
+  }
+
+  function keysVisible() { return boxVisible(keybed); }
+
+  function transportVisible() {
+    return [...document.querySelectorAll(".transport-button, .export-format")].every(boxVisible);
+  }
+
+  function ok() {
+    return middleUsable() && keysVisible() && transportVisible();
+  }
+
+  function controlsFullyShown() {
+    const sr = scroll.getBoundingClientRect();
+    const pb = panel.getBoundingClientRect();
+    return [".waveform", ".octave", ".volume", ".filter", ".attack", ".release"].every((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return true;
+      const b = el.getBoundingClientRect();
+      const top = Math.max(b.top, sr.top, pb.top, 0);
+      const bottom = Math.min(b.bottom, sr.bottom, pb.bottom, innerHeight);
+      return bottom - top >= b.height - 3;
+    });
+  }
+
+  function shrinkKeysUntilOk(preferAllControls) {
+    let height = keybed.getBoundingClientRect().height;
+    const done = () => ok() && (!preferAllControls || controlsFullyShown() || !keysVisible());
+    while (height > MIN_KEY && !done()) {
+      height = Math.max(MIN_KEY, height - 6);
+      keybed.style.height = height + "px";
+    }
+  }
+
+  function fit() {
+    clearFit();
+    if (ok()) return;
+
+    stage.classList.add("fit-tight");
+    panel.classList.add("fit-tight");
+    if (ok()) return;
+
+    shrinkKeysUntilOk(true);
+    if (ok()) return;
+
+    panel.classList.add("fit-scroll");
+    if (keysVisible() && transportVisible()) return;
+    shrinkKeysUntilOk(true);
+  }
+
+  let queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; fit(); });
+  }
+  window.addEventListener("resize", schedule);
+  window.addEventListener("orientationchange", schedule);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", schedule);
+  fit();
+})();
+</script>
+
 </body>
 </html>
