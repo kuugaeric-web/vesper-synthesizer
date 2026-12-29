@@ -417,6 +417,17 @@ input[type="range"]::-moz-range-thumb {
   position: relative;
   height: 11.25rem;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.key,
+.key-note,
+.key-bind {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .whites {
@@ -14957,6 +14968,7 @@ function init() {
   keybed.addEventListener("pointerup", endPointer);
   keybed.addEventListener("pointercancel", endPointer);
   keybed.addEventListener("contextmenu", (event) => event.preventDefault());
+  keybed.addEventListener("selectstart", (event) => event.preventDefault());
 
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
